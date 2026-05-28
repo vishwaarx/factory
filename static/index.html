@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Factory · TML Supply Chain</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="app-shell">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div class="brand-text">
+        <div class="brand-title"><em>Factory</em></div>
+        <div class="brand-sub">TML Supply Chain</div>
+      </div>
+    </div>
+    <div class="topbar-stats" id="topbar-stats">
+      <div class="topbar-stat"><span class="topbar-stat-label">orders</span><span class="topbar-stat-value" id="ts-orders">—</span></div>
+      <div class="topbar-stat"><span class="topbar-stat-label">in flight</span><span class="topbar-stat-value" id="ts-inflight">—</span></div>
+      <div class="topbar-stat"><span class="topbar-stat-label">blocked</span><span class="topbar-stat-value" id="ts-blocked">—</span></div>
+    </div>
+    <div class="topbar-right">
+      <div class="sim-controls" id="sim-controls">
+        <span>delay</span>
+        <input type="range" id="speed-slider" min="0" max="2000" step="100" value="900" />
+        <span class="mono" id="speed-readout">900ms</span>
+      </div>
+      <div class="mode-toggle" role="tablist" aria-label="Mode">
+        <button class="mode-opt active" data-mode="llm">Agentic</button>
+        <button class="mode-opt" data-mode="synthetic">Simulation</button>
+      </div>
+      <div class="help-wrap" tabindex="0">
+        <span class="help-icon" aria-label="What's the difference?">i</span>
+        <div class="help-popover" role="tooltip">
+          <div class="help-popover-row">
+            <div class="help-popover-label agentic">Agentic</div>
+            <div class="help-popover-body">
+              Each sub-agent (Production, Subassembly, Dispatch) is a Claude AI. It reads the vehicle state, decides which tools to call, inspects each tool's result, and adapts in real time.
+            </div>
+          </div>
+          <div class="help-popover-row">
+            <div class="help-popover-label simulation">Simulation</div>
+            <div class="help-popover-body">
+              Same tools, fixed sequence, no LLM. Deterministic, fast. Speed slider controls inter-stage delay.
+            </div>
+          </div>
+        </div>
+      </div>
+      <span id="t1-pill" class="pill pill-neutral"><span class="pill-dot"></span>T1: —</span>
+      <span id="dm-pill" class="pill pill-neutral"><span class="pill-dot"></span>Dealer: —</span>
+      <span id="conn-pill" class="pill pill-ok"><span class="pill-dot live"></span>connected</span>
+    </div>
+  </header>
+
+  <div class="shell-grid">
+
+    <!-- ───── Sidebar ───────────────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="nav-section">
+        <div class="nav-section-title">Pipeline</div>
+        <nav class="nav-list">
+          <a class="nav-item" data-route="home"        href="#/home">
+            <span class="nav-icon">◇</span><span class="nav-label">Overview</span>
+          </a>
+          <a class="nav-item" data-route="submit"      href="#/submit">
+            <span class="nav-icon">+</span><span class="nav-label">Submit demand</span>
+          </a>
+          <a class="nav-item" data-route="routing"     href="#/routing">
+            <span class="nav-icon">1</span><span class="nav-label">Routing</span>
+            <span class="nav-count" id="nav-count-routing"></span>
+          </a>
+          <a class="nav-item" data-route="production"  href="#/production">
+            <span class="nav-icon">2</span><span class="nav-label">Production</span>
+            <span class="nav-count" id="nav-count-production"></span>
+          </a>
+          <a class="nav-item" data-route="subassembly" href="#/subassembly">
+            <span class="nav-icon">3</span><span class="nav-label">Subassembly</span>
+            <span class="nav-count" id="nav-count-subassembly"></span>
+          </a>
+          <a class="nav-item" data-route="dispatch"    href="#/dispatch">
+            <span class="nav-icon">4</span><span class="nav-label">Dispatch</span>
+            <span class="nav-count" id="nav-count-dispatch"></span>
+          </a>
+          <a class="nav-item" data-route="dealer"      href="#/dealer">
+            <span class="nav-icon">5</span><span class="nav-label">Dealer market</span>
+            <span class="nav-count" id="nav-count-dealer"></span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-title">Tools</div>
+        <nav class="nav-list">
+          <a class="nav-item" data-route="suppliers" href="#/suppliers">
+            <span class="nav-icon">T1</span><span class="nav-label">Tier 1 suppliers</span>
+          </a>
+          <a class="nav-item" data-route="inventory" href="#/inventory">
+            <span class="nav-icon">▦</span><span class="nav-label">Inventory & WIP</span>
+          </a>
+          <a class="nav-item" data-route="forecast"  href="#/forecast">
+            <span class="nav-icon">~</span><span class="nav-label">Forecast</span>
+          </a>
+          <a class="nav-item" data-route="alerts"    href="#/alerts">
+            <span class="nav-icon">!</span><span class="nav-label">Alerts</span>
+            <span class="nav-count" id="nav-count-alerts"></span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="follow-banner hidden" id="follow-banner">
+        <div class="follow-label">Following <span class="follow-spinner" id="follow-spinner">●</span></div>
+        <div class="follow-vin mono" id="follow-vin">—</div>
+        <div class="follow-stage mono" id="follow-stage">stage —</div>
+        <div class="follow-route" id="follow-route">on —</div>
+        <button class="btn btn-ghost btn-mini" id="follow-stop">stop following</button>
+      </div>
+    </aside>
+
+    <!-- ───── Main area ─────────────────────────────────────────────── -->
+    <main class="page-main">
+
+      <!-- HOME / OVERVIEW -->
+      <section class="page" data-page="home">
+        <div class="page-head">
+          <h1 class="page-title">Overview</h1>
+          <p class="page-sub">Live snapshot across every stage. Pick a phase from the sidebar to zoom in.</p>
+        </div>
+
+        <section class="kpis" id="kpis-home"></section>
+
+        <div class="card" style="padding:18px 22px">
+          <div class="card-head">
+            <h2 class="card-title">Path mix</h2>
+            <span class="muted small" id="path-mix-counts">—</span>
+          </div>
+          <div class="path-mix-bar" id="path-mix-bar"></div>
+          <div class="path-mix-legend" id="path-mix-legend"></div>
+        </div>
+
+        <section class="pipeline-flow" id="pipeline-flow">
+          <div class="pipeline-flow-head">
+            <h2 class="card-title">All in-flight vehicles</h2>
+            <div class="pipeline-flow-meta">
+              <span><span class="legend-dot" style="background:var(--path-fast)"></span>fast</span>
+              <span><span class="legend-dot" style="background:var(--path-wip)"></span>wip</span>
+              <span><span class="legend-dot" style="background:var(--path-build)"></span>build</span>
+              <span><span class="legend-dot" style="background:var(--path-blocked)"></span>blocked</span>
+            </div>
+            <div class="pipeline-flow-meta" id="pipeline-flow-count">—</div>
+          </div>
+          <div class="pipeline-lanes" id="pipeline-lanes"></div>
+        </section>
+      </section>
+
+      <!-- SUBMIT -->
+      <section class="page hidden" data-page="submit">
+        <div class="page-head">
+          <h1 class="page-title">Submit a dealer demand</h1>
+          <p class="page-sub">Pick a preset or compose your own. We'll route through inventory, WIP, supply or build — and walk you through each phase.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:12px">
+            <span class="card-title">Quick presets</span>
+            <div style="display:flex;gap:8px">
+              <button id="burst-btn" class="btn btn-ghost">+5 random</button>
+              <button id="burst10-btn" class="btn btn-ghost">+10 random</button>
+            </div>
+          </div>
+
+          <div class="presets">
+            <button class="preset preset-fast" data-preset="fast">
+              <div class="preset-head"><span class="preset-dot"></span>Fast path</div>
+              <span class="preset-desc">Nexon · Daytona Grey · BLR-042</span>
+            </button>
+            <button class="preset preset-wip" data-preset="wip">
+              <div class="preset-head"><span class="preset-dot"></span>WIP attach</div>
+              <span class="preset-desc">Nexon · Flame Red · HYD-018</span>
+            </button>
+            <button class="preset preset-build" data-preset="build">
+              <div class="preset-head"><span class="preset-dot"></span>New build</div>
+              <span class="preset-desc">Nexon · Fearless Purple · MUM-091</span>
+            </button>
+            <button class="preset preset-blocked" data-preset="blocked">
+              <div class="preset-head"><span class="preset-dot"></span>Blocked</div>
+              <span class="preset-desc">Tiago CNG · DEL-055</span>
+            </button>
+          </div>
+
+          <form id="demand-form" class="form form-inline">
+            <label class="field"><span class="field-label">Model</span>
+              <select id="f-model" required>
+                <option value="NEXON-XZP-D">Nexon XZ+ Diesel</option>
+                <option value="NEXON-EV-MLR">Nexon EV Max LR</option>
+                <option value="HARRIER-XZAP-DK">Harrier XZA+ Dark</option>
+                <option value="PUNCH-CRP-AMT">Punch Creative+ AMT</option>
+                <option value="TIAGO-XZP-CNG">Tiago XZ+ CNG</option>
+              </select>
+            </label>
+            <label class="field"><span class="field-label">Color</span>
+              <select id="f-color" required>
+                <option>Daytona Grey</option><option>Pristine White</option>
+                <option>Flame Red</option><option>Atlas Black</option>
+                <option>Tropical Mist</option><option>Fearless Purple</option>
+              </select>
+            </label>
+            <label class="field"><span class="field-label">Dealer</span>
+              <select id="f-dealer" required>
+                <option value="BLR-042">BLR-042 · Bangalore</option>
+                <option value="HYD-018">HYD-018 · Hyderabad</option>
+                <option value="MUM-091">MUM-091 · Mumbai</option>
+                <option value="DEL-055">DEL-055 · Delhi</option>
+                <option value="CHN-033">CHN-033 · Chennai</option>
+                <option value="PUN-027">PUN-027 · Pune</option>
+              </select>
+            </label>
+            <label class="field"><span class="field-label">Customer (informational)</span>
+              <input id="f-customer" type="text" placeholder="e.g. Rahul Sharma" />
+            </label>
+            <button type="submit" id="submit-btn" class="btn btn-primary">Run pipeline</button>
+            <span id="submit-status" class="muted small"></span>
+          </form>
+
+          <div id="last-result" class="result hidden"></div>
+        </div>
+      </section>
+
+      <!-- ROUTING -->
+      <section class="page hidden" data-page="routing">
+        <div class="page-head">
+          <h1 class="page-title">Routing</h1>
+          <p class="page-sub">Every order checks finished stock first, then in-flight WIP, then supply-chain depth. The path each VIN takes is decided here.</p>
+        </div>
+
+        <div class="phase-lanes" id="phase-lanes-routing"></div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Active vehicles in routing</h2></div>
+          <div id="phase-vehicles-routing" class="lane-vehicles"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Supply chain depth (Tier 1 / 2 / 3)</h2>
+            <span class="muted tiny">READ-ONLY. The Factory only orders from Tier 1.</span>
+          </div>
+          <table class="data-table">
+            <thead><tr>
+              <th>Part</th>
+              <th class="num">T1 ready</th><th class="num">T1 lead</th>
+              <th class="num">T2 pipe</th><th class="num">T2 lead</th>
+              <th class="num">T3 raw</th><th class="num">T3 lead</th>
+              <th class="center">OK?</th><th>Note</th>
+            </tr></thead>
+            <tbody id="supply-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PRODUCTION -->
+      <section class="page hidden" data-page="production">
+        <div class="page-head">
+          <h1 class="page-title">Production</h1>
+          <p class="page-sub">BOM explosion, Tier 1 call-offs, schedule lock, and the press → weld → paint shop floor.</p>
+        </div>
+
+        <div class="phase-lanes" id="phase-lanes-production"></div>
+
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">Active vehicles</h2></div>
+            <div id="phase-vehicles-production" class="lane-vehicles"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Agent thoughts</h2>
+              <span class="muted tiny" id="thoughts-mode-production">live LLM reasoning</span>
+            </div>
+            <div id="thoughts-production" class="activity-list thoughts-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Recent factory dealer messages</h2></div>
+          <div id="messages-production" class="activity-list"></div>
+        </div>
+      </section>
+
+      <!-- SUBASSEMBLY -->
+      <section class="page hidden" data-page="subassembly">
+        <div class="page-head">
+          <h1 class="page-title">Subassembly</h1>
+          <p class="page-sub">Trim → chassis → final → quality gate. Failed QC triggers a rework loop.</p>
+        </div>
+
+        <div class="phase-lanes" id="phase-lanes-subassembly"></div>
+
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">Active vehicles</h2></div>
+            <div id="phase-vehicles-subassembly" class="lane-vehicles"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">Agent thoughts</h2></div>
+            <div id="thoughts-subassembly" class="activity-list thoughts-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Quality &amp; subassembly messages</h2></div>
+          <div id="messages-subassembly" class="activity-list"></div>
+        </div>
+      </section>
+
+      <!-- DISPATCH -->
+      <section class="page hidden" data-page="dispatch">
+        <div class="page-head">
+          <h1 class="page-title">Dispatch</h1>
+          <p class="page-sub">Allocate → logistics → transit → dealer receipt. This is where the Factory's job ends.</p>
+        </div>
+
+        <div class="phase-lanes" id="phase-lanes-dispatch"></div>
+
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">Active vehicles</h2></div>
+            <div id="phase-vehicles-dispatch" class="lane-vehicles"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">Agent thoughts</h2></div>
+            <div id="thoughts-dispatch" class="activity-list thoughts-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Live dealer activity</h2>
+            <div class="filter-row">
+              <span class="faint tiny">FILTER</span>
+              <select id="msg-dealer-filter">
+                <option value="">all dealers</option>
+                <option>BLR-042</option><option>HYD-018</option><option>MUM-091</option>
+                <option>DEL-055</option><option>CHN-033</option><option>PUN-027</option>
+              </select>
+            </div>
+          </div>
+          <div id="messages-dispatch" class="activity-list"></div>
+        </div>
+      </section>
+
+      <!-- DEALER MARKETPLACE -->
+      <section class="page hidden" data-page="dealer">
+        <div class="page-head">
+          <h1 class="page-title">Dealer marketplace</h1>
+          <p class="page-sub">Once a vehicle hits the dealer, the marketplace agent kicks off a 7-state customer journey. dealer_k owns this layer.</p>
+        </div>
+
+        <div id="dm-summary" class="inline-stats">—</div>
+
+        <div class="dm-toolbar">
+          <button id="dm-spawn-btn" class="btn btn-primary">Spawn customer</button>
+          <span id="dm-spawn-status" class="muted small"></span>
+          <span class="flex-spacer"></span>
+          <span class="muted tiny">Auto-trigger: every Factory <code>DEALER_RECEIVED</code> fires one customer here.</span>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">7-state journey reference</h2></div>
+          <div class="dm-states" id="dm-states"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Active customers</h2></div>
+          <div id="dm-active-list" class="dm-journeys"></div>
+        </div>
+      </section>
+
+      <!-- TIER 1 SUPPLIERS -->
+      <section class="page hidden" data-page="suppliers">
+        <div class="page-head">
+          <h1 class="page-title">Tier 1 suppliers</h1>
+          <p class="page-sub">Per-supplier call-off health and OTP. T1 itself owns the depth to Tier 2 / Tier 3.</p>
+        </div>
+
+        <div id="suppliers-summary" class="inline-stats"></div>
+        <div class="suppliers-grid" id="suppliers-grid"></div>
+      </section>
+
+      <!-- INVENTORY -->
+      <section class="page hidden" data-page="inventory">
+        <div class="page-head">
+          <h1 class="page-title">Inventory &amp; WIP</h1>
+          <p class="page-sub">Finished stock fuels the fast path; WIP can absorb late orders mid-build.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Finished vehicle stock</h2></div>
+          <div id="inventory-summary" class="inline-stats"></div>
+          <table class="data-table">
+            <thead><tr>
+              <th>VIN</th><th>Model</th><th>Color</th><th>Stockyard</th>
+              <th class="num">Age (d)</th><th>Status</th><th>Order</th>
+            </tr></thead>
+            <tbody id="inventory-body"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Work in progress</h2></div>
+          <table class="data-table">
+            <thead><tr>
+              <th>VIN</th><th>Model</th><th>Color</th><th>Stage</th>
+              <th>Attached order</th><th>ETA</th>
+            </tr></thead>
+            <tbody id="wip-body"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Component stock</h2></div>
+          <table class="data-table">
+            <thead><tr>
+              <th>Part</th><th>Supplier</th>
+              <th class="num">On hand</th><th class="num">In transit</th>
+              <th class="num">Reserved</th><th class="num">Available</th>
+              <th>Last GRN</th>
+            </tr></thead>
+            <tbody id="components-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FORECAST -->
+      <section class="page hidden" data-page="forecast">
+        <div class="page-head">
+          <h1 class="page-title">Demand forecast</h1>
+          <p class="page-sub">Rolling 90-day forecast + production recommendations. Drives build-to-stock planning.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="gap:10px">
+            <h2 class="card-title">Forecast cycle</h2>
+            <button id="run-forecast" class="btn btn-primary">Run forecast cycle</button>
+            <span id="forecast-status" class="muted small"></span>
+          </div>
+          <h3 class="subhead">Latest forecast</h3>
+          <table class="data-table">
+            <thead><tr>
+              <th>Model</th><th>Color</th><th>Region</th><th>Period</th>
+              <th class="num">Qty</th><th class="num">Confidence</th>
+            </tr></thead>
+            <tbody id="forecast-body"></tbody>
+          </table>
+          <h3 class="subhead">Production recommendations</h3>
+          <table class="data-table">
+            <thead><tr>
+              <th>Model</th><th>Color</th>
+              <th class="num">Qty</th><th>Priority</th>
+              <th>Reason</th><th>Period</th>
+            </tr></thead>
+            <tbody id="recs-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ALERTS -->
+      <section class="page hidden" data-page="alerts">
+        <div class="page-head">
+          <h1 class="page-title">Alerts</h1>
+          <p class="page-sub">Active issues across the pipeline — quality holds, supply blocks, transit delays.</p>
+        </div>
+
+        <ul id="alerts-body" class="alerts"></ul>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

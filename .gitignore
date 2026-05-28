@@ -1,0 +1,29 @@
+# Environment and secrets
+.env
+.secrets/*
+!.secrets/.gitignore
+!.secrets/README.md
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local databases and logs
+*.db
+*.sqlite3
+*.log
+*.log.err
+
+# IDE
+.vscode/
+.idea/
